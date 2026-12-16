@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-active-workspace-first
+      name: 'dsh-active-workspace-first'
+      config: {}
