@@ -1,74 +1,154 @@
 # dsh-active-workspace-first
 
-Keeps the workspace you are actively using at the top of the workspace list.
+**主页**：https://github.com/yuwang/dsh-active-workspace-first
 
-## What it does
+[![test](https://github.com/yuwang/dsh-active-workspace-first/actions/workflows/test.yml/badge.svg)](https://github.com/yuwang/dsh-active-workspace-first/actions/workflows/test.yml)
+[![npm version](https://img.shields.io/npm/v/dsh-active-workspace-first)](https://www.npmjs.com/package/dsh-active-workspace-first)
+[![downloads](https://img.shields.io/npm/dt/dsh-active-workspace-first)](https://www.npmjs.com/package/dsh-active-workspace-first)
+[![GitHub issues](https://img.shields.io/github/issues/yuwang/dsh-active-workspace-first)](https://github.com/yuwang/dsh-active-workspace-first/issues)
+[![license](https://img.shields.io/github/license/yuwang/dsh-active-workspace-first)](https://github.com/yuwang/dsh-active-workspace-first/blob/main/LICENSE)
 
-The Host plugin listens for two user actions and moves that workspace to the
-front of DSH's durable workspace order:
+**活跃工作区置顶**：在任一工作区新建会话，或在已有普通会话里发送消息后，自动把该工作区移到 Workspace 列表第一位。
 
-- a new ordinary conversation is created (for example, **New Session**);
-- the user sends a message in an existing ordinary conversation.
+**Active workspace first**: brings the workspace with a newly created conversation or a newly sent user message to the top of the DSH workspace list.
 
-The reorder is stored by DSH itself, so it survives restarts and reaches every
-connected client through the normal workspace state stream.
-
-## When it does not reorder
-
-- Opening, switching to, resuming, or loading an existing conversation.
-- Archiving, renaming, pinning, or merely selecting a workspace.
-- Background work, scheduled runs, and messages that are not user-authored.
-- Subagent and side conversations, and archived sessions.
-
-Only workspaces registered in DSH are considered. A session whose directory is
-not a registered workspace never changes the order.
-
-## Disable
-
-Turn off **Active workspace first / 活跃工作区置顶** in **Plugins**, or remove
-the `dsh-active-workspace-first` row from the profile's `cordis.patch.yml`.
+如果它帮到你，欢迎到 [GitHub](https://github.com/yuwang/dsh-active-workspace-first) 点个 Star、到 [Issues](https://github.com/yuwang/dsh-active-workspace-first/issues/new) 提问题，也欢迎直接提交 PR。
 
 ---
 
-# 活跃工作区置顶
+## 它提供什么
 
-当你正在使用某个工作区时，把它保持在 Workspace 列表最前面。
+一个 Host 插件，监听两类动作，把对应工作区移到 DSH 持久化工作区顺序的第一位：
 
-## 行为
+| 动作 | 结果 |
+| --- | --- |
+| 新建普通会话（New Session） | 工作区移到第一位 |
+| 在已有普通会话里发送一条用户消息 | 工作区移到第一位 |
 
-插件在 Host 端监听两类用户动作，并把对应工作区移动到 DSH 持久化工作区顺序的第一位：
+顺序由 DSH 自己的工作区注册表保存，重启后仍然有效，并通过现有工作区状态流同步到所有已连接的客户端。插件不新增页面、按钮或配置项。
 
-- 新建普通会话（例如点击 **New Session**）；
-- 在已有普通会话中发送一条用户消息。
+## 安装
 
-顺序由 DSH 自身持久化，重启后仍然有效，并通过现有的工作区状态流同步到所有已连接的客户端。
+从 npm 装（发布后推荐，预构建，装得快）：
 
-## 不会调整顺序的情况
+```bash
+dsh plugin add dsh-active-workspace-first
+```
+
+从 GitHub 装（拿到的是仓库最新代码）：
+
+```bash
+dsh plugin add git+https://github.com/yuwang/dsh-active-workspace-first
+```
+
+也可以在 DSH 的 Plugins 页面里装：
+
+- **插件 → 添加插件 → 输入准确包名** `dsh-active-workspace-first` → 安装
+- **插件 → 添加插件 → 选择插件目录** → 本地安装
+- 插件市场上架后，可在**插件 → 发现 → 搜索** `dsh-active-workspace-first` 安装
+
+命令行 / agent 也可以直接：
+
+```
+install_bundle  dsh-active-workspace-first@latest
+```
+
+本地开发时用目录安装：
+
+```bash
+dsh plugin --profile desktop add /path/to/dsh-active-workspace-first
+```
+
+装好并启用即可，不需要配置。
+
+## 用起来是什么样
+
+| 你的操作 | 工作区顺序 |
+| --- | --- |
+| 在工作区 B 新建普通会话（New Session） | B 移到第一位 |
+| 在 B 已有的普通会话里发送用户消息 | B 移到第一位 |
+| 打开、切换或恢复已有对话 | 不变 |
+| 后台、定时或工具流程继续已有会话（只产生非用户消息） | 不变 |
+| 后台、定时或工具流程新建普通会话 | 按“新建普通会话”处理，移到第一位 |
+| 子代理会话、旁支会话、已归档会话 | 不变 |
+| 手动拖拽工作区排序 | 手动排序仍有效，之后新的活动会再次把对应工作区置顶 |
+
+比如 A 排第一、B 排第二：在 B 新建会话后 B 到第一；随后切回 A 的旧对话看历史不会改变顺序；只有在 A 的旧对话里发送一条用户消息，A 才会回到第一。
+
+### 不会触发的情况
 
 - 打开、切换、恢复或加载已有对话；
 - 归档、重命名、置顶或仅选中工作区；
-- 后台任务、定时运行，以及非用户发送的消息；
+- 已有会话里由模型、工具、系统或后台流程写入的非用户消息和事件；
 - 子代理会话、旁支会话，以及已归档会话。
 
-只会处理已在 DSH 注册的工作区；会话所在目录没有注册为工作区时，不会改变顺序。
+只处理已在 DSH 注册的工作区；会话所在目录没有注册为工作区时，不会改变顺序。
 
-## 关闭
+## 已知限制
 
-在 **插件 / Plugins** 中关闭 **活跃工作区置顶**，或从 profile 的 `cordis.patch.yml` 移除 `dsh-active-workspace-first` 这一项。
+- **只调整工作区顺序**：不改变会话在组内的顺序，也不改写会话内容、日志或工作区目录。
+- **Workspace Tree 视图**：插件调整的是 DSH 的持久化工作区顺序；在 Workspace Tree 分组模式下，子工作区仍然显示在父工作区之下，视觉上不一定出现在全局第一。
+- **不能锁定顺序**：没有“暂停自动调整”的配置开关；停用或卸载插件只停止之后的调整，已经调整的顺序不会自动恢复。手动拖拽的顺序也会被下一次触发覆盖。
+- **并发活动**：连续的用户活动按到达顺序串行处理；后到的活动最终会把对应工作区放在第一位。
+- **仅处理普通会话**：子代理会话、旁支会话和已归档会话不会触发调整。
+
+## 数据与权限
+
+- 不发起网络请求，不读取凭据，不修改会话日志、工作区目录或会话文件。
+- 不额外保存插件自己的数据；工作区顺序写入 DSH 自身的 workspace registry。
+- 只使用 Host 端已有的 `workspaceRegistry`、`sessions` 服务和会话、工作区事件，没有额外的 npm 依赖。
 
 ## 开发与发布
 
 ```bash
+node --check index.js
 npm test
 ```
 
-将版本号写入 `CHANGELOG.md` 并推送到 `v*` tag 后，`.github/workflows/publish.yml` 会运行测试，并通过 npm Trusted Publishing（OIDC）发布包、以 `CHANGELOG.md` 中对应版本的段落创建 GitHub Release。首次启用前需要在 npm 上为该包配置 Trusted Publishing，并在仓库变量中设置 `NPM_TRUSTED_PUBLISHING=true`。也可以在本机手动执行 `npm publish --access public`。
+测试使用 Node 内置测试运行器，覆盖新建会话、回复消息、恢复会话、子代理/旁支/已归档会话、并发触发和失败处理。推送到 `v*` tag 后，`.github/workflows/publish.yml` 会运行测试，并通过 npm Trusted Publishing（OIDC）发布包、以 `CHANGELOG.md` 中对应版本的段落创建 GitHub Release。首次启用前需要在 npm 上为该包配置 Trusted Publishing，并在仓库变量中设置 `NPM_TRUSTED_PUBLISHING=true`。也可以手动执行 `npm publish --access public`。
 
 ## 链接
 
 - 仓库：https://github.com/yuwang/dsh-active-workspace-first
-- 问题反馈：https://github.com/yuwang/dsh-active-workspace-first/issues
+- 发布：https://github.com/yuwang/dsh-active-workspace-first/releases
+- 问题：https://github.com/yuwang/dsh-active-workspace-first/issues
+- npm：https://www.npmjs.com/package/dsh-active-workspace-first
 
-## Development and publishing
+## 更新日志
 
-Run `npm test` to execute the unit tests. Push a `v*` tag to start the GitHub Actions publish workflow; it verifies the tag against `package.json`, runs the tests, publishes with npm Trusted Publishing (OIDC), and creates the GitHub Release from the matching `CHANGELOG.md` section. Enable the workflow by configuring Trusted Publishing for this package on npm and setting the repository variable `NPM_TRUSTED_PUBLISHING=true`. You can also publish manually with `npm publish --access public`.
+见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 许可证
+
+MIT，见 [LICENSE](./LICENSE)。
+
+---
+
+## English
+
+**Active workspace first** moves the workspace containing a newly created ordinary conversation, or receiving a new user-authored message in an existing ordinary conversation, to the top of DSH's durable workspace order.
+
+- Applies on fresh ordinary conversations (including New Session) and user messages in existing ordinary conversations.
+- Does not change the order when opening, switching to, or resuming a conversation, when only non-user or background activity occurs in an existing conversation, or for subagent, side, and archived conversations.
+- Background or scheduled work that creates a new ordinary conversation is treated like any other new conversation and moves its workspace to the front.
+- The order is stored by DSH, survives restarts, and syncs through the normal workspace state stream. The plugin adds no UI, no configuration, no network requests, no session-log edits, and no extra stored data.
+- Only registered workspaces are considered. In Workspace Tree view, a workspace remains nested under its parent even after it becomes first in the registry order.
+
+### Install
+
+```bash
+dsh plugin add dsh-active-workspace-first
+# or
+dsh plugin add git+https://github.com/yuwang/dsh-active-workspace-first
+```
+
+Or use **Plugins → Add plugin** with the package name or a local plugin directory. No configuration is required.
+
+### Development
+
+```bash
+node --check index.js
+npm test
+```
+
+See [CHANGELOG.md](CHANGELOG.md) and [LICENSE](./LICENSE).
