@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { apply } from '../index.js'
 
-function createHarness() {
+function createHarness(options = {}) {
   const handlers = new Map()
   const effects = []
   const promotions = []
   const warnings = []
   const sessions = new Map()
+  const createCalls = []
   let order = ['one', 'two', 'three']
   const workspaces = new Map([
     ['one', { id: 'one', path: '/one', sessionIds: ['session-one'] }],
@@ -35,9 +36,26 @@ function createHarness() {
     archivedSessionIds,
   }
 
+  class MockSessionController {
+    async create(request) {
+      createCalls.push(request)
+      if (options.failCreate) throw new Error('creation failed')
+      const sessionId = request.sessionId ?? 'created-session'
+      if (request.workspaceId !== undefined) {
+        const workspace = workspaces.get(request.workspaceId)
+        if (workspace !== undefined && !workspace.sessionIds.includes(sessionId)) {
+          workspace.sessionIds.push(sessionId)
+        }
+      }
+      return { sessionId }
+    }
+  }
+  const sessionController = new MockSessionController()
+
   const ctx = {
     workspaceRegistry: registry,
     sessions: { get: sessionId => sessions.get(sessionId) },
+    sessionController,
     logger: {
       info: () => {},
       warn: (...args) => { warnings.push(args) },
@@ -56,6 +74,9 @@ function createHarness() {
       effects.push(dispose)
       return dispose
     },
+    inject: (deps, callback) => {
+      if (deps.every(dep => ctx[dep] !== undefined)) callback(ctx)
+    },
   }
 
   apply(ctx)
@@ -65,6 +86,8 @@ function createHarness() {
     effects,
     promotions,
     sessions,
+    sessionController,
+    createCalls,
     warnings,
     get order() { return [...order] },
     emit(name, ...args) {
@@ -124,6 +147,48 @@ test('subagent and side sessions never promote a workspace', async () => {
   await flush()
   assert.deepEqual(harness.order, ['one', 'two', 'three'])
   assert.equal(harness.promotions.length, 0)
+})
+
+test('New Session promotes even when it reuses an existing blank Session', async () => {
+  const harness = createHarness()
+  const result = await harness.sessionController.create({
+    workspaceId: 'three',
+    sessionId: 'cold-blank',
+  })
+  await flush()
+  assert.deepEqual(result, { sessionId: 'cold-blank' })
+  assert.deepEqual(harness.createCalls, [{ workspaceId: 'three', sessionId: 'cold-blank' }])
+  assert.deepEqual(harness.order, ['three', 'one', 'two'])
+  assert.deepEqual(harness.promotions, [{ workspaceId: 'three', beforeWorkspaceId: 'one' }])
+})
+
+test('New Session promotes by cwd when no Workspace is attached yet', async () => {
+  const harness = createHarness()
+  const result = await harness.sessionController.create({
+    cwd: '/three',
+    sessionId: 'scheduled-new-session',
+  })
+  await flush()
+  assert.deepEqual(result, { sessionId: 'scheduled-new-session' })
+  assert.deepEqual(harness.order, ['three', 'one', 'two'])
+})
+
+test('a failed New Session request does not promote', async () => {
+  const harness = createHarness({ failCreate: true })
+  await assert.rejects(
+    harness.sessionController.create({ workspaceId: 'three' }),
+    /creation failed/,
+  )
+  await flush()
+  assert.deepEqual(harness.order, ['one', 'two', 'three'])
+  assert.equal(harness.promotions.length, 0)
+})
+
+test('disposing restores the Session controller create method', () => {
+  const harness = createHarness()
+  assert.equal(Object.hasOwn(harness.sessionController, 'create'), true)
+  for (const dispose of [...harness.effects].reverse()) dispose?.()
+  assert.equal(Object.hasOwn(harness.sessionController, 'create'), false)
 })
 
 test('a user message in an accounted session promotes its workspace', async () => {

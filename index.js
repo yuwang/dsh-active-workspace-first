@@ -14,6 +14,7 @@
  */
 
 const PLUGIN_NAME = 'dsh-active-workspace-first'
+const SESSION_CREATE_WRAPPER = Symbol('dsh-active-workspace-first.session-create')
 
 /** Only ordinary, top-level conversations may change the Workspace order. */
 function isOrdinarySession(session) {
@@ -112,6 +113,31 @@ export function apply(ctx) {
     if (registry.archivedSessionIds.includes(session.id)) return
     const workspace = workspaceForSession(registry, session.id)
     if (workspace !== undefined) promote(workspace.id, 'automation task')
+  })
+
+  // New Session goes through the Session controller's create RPC even when it
+  // reuses an existing live or cold blank Session. That reuse can emit no
+  // agent/created event (or only a resume), so observing Session events alone
+  // misses clicks on +. Observe the successful create result instead; the
+  // owning Workspace is already a member by then, independent of path spelling.
+  ctx.inject(['sessionController'], (sessionCtx) => {
+    const controller = sessionCtx.sessionController
+    const hadOwnCreate = Object.prototype.hasOwnProperty.call(controller, 'create')
+    const originalCreate = controller.create
+    const wrappedCreate = async function create(request) {
+      const result = await originalCreate.apply(this, arguments)
+      const workspace = workspaceForSession(registry, result?.sessionId)
+        ?? workspaceForPath(registry, request?.cwd)
+      if (workspace !== undefined) promote(workspace.id, 'new session')
+      return result
+    }
+    wrappedCreate[SESSION_CREATE_WRAPPER] = wrappedCreate
+    controller.create = wrappedCreate
+    sessionCtx.effect(() => () => {
+      if (controller.create?.[SESSION_CREATE_WRAPPER] !== wrappedCreate) return
+      if (hadOwnCreate) controller.create = originalCreate
+      else delete controller.create
+    }, `${PLUGIN_NAME}.session-create`)
   })
 }
 

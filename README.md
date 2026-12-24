@@ -30,6 +30,8 @@
 
 顺序由 DSH 自己的工作区注册表保存，重启后仍然有效，并通过现有工作区状态流同步到所有已连接的客户端。插件不新增页面、按钮或配置项。
 
+点击 **New Session** 时，即使 DSH 复用已有的空白会话，也会立即调整顺序：插件观察 Host 的 `session.create` 成功结果，不依赖新建 Agent 事件或 cwd 字符串比较。
+
 ## 安装
 
 从 npm 装（发布后推荐，预构建，装得快）：
@@ -68,7 +70,7 @@ dsh plugin --profile desktop add /path/to/dsh-active-workspace-first
 
 | 你的操作 | 工作区顺序 |
 | --- | --- |
-| 在工作区 B 新建普通会话（New Session） | B 移到第一位 |
+| 在工作区 B 点击 New Session（新建或复用已有空白会话） | B 移到第一位 |
 | 在 B 已有的普通会话里发送用户消息 | B 移到第一位 |
 | 自动化任务向 B 的普通会话投递任务（定时触发或 Run now） | B 移到第一位 |
 | 打开、切换或恢复已有对话 | 不变 |
@@ -102,7 +104,7 @@ dsh plugin --profile desktop add /path/to/dsh-active-workspace-first
 
 - 不发起网络请求，不读取凭据，不修改会话日志、工作区目录或会话文件。
 - 不额外保存插件自己的数据；工作区顺序写入 DSH 自身的 workspace registry。
-- 只使用 Host 端已有的 `workspaceRegistry`、`sessions` 服务，以及会话和工作区事件，没有额外的 npm 依赖。
+- 只使用 Host 端已有的 `workspaceRegistry`、`sessions`、`sessionController` 服务，以及会话和工作区事件，没有额外的 npm 依赖。
 
 ## 开发与发布
 
@@ -111,7 +113,7 @@ node --check index.js
 npm test
 ```
 
-测试使用 Node 内置测试运行器，覆盖新建会话、回复消息、自动化任务投递、恢复会话、子代理/旁支/已归档会话、并发触发和失败处理。推送到 `v*` tag 后，`.github/workflows/publish.yml` 会运行测试，并通过 npm Trusted Publishing（OIDC）发布包、以 `CHANGELOG.md` 中对应版本的段落创建 GitHub Release。首次启用前需要在 npm 上为该包配置 Trusted Publishing，并在仓库变量中设置 `NPM_TRUSTED_PUBLISHING=true`。也可以手动执行 `npm publish --access public`。
+测试使用 Node 内置测试运行器，覆盖新建/复用空白会话的请求、回复消息、自动化任务投递、恢复会话、子代理/旁支/已归档会话、并发触发和失败处理。推送到 `v*` tag 后，`.github/workflows/publish.yml` 会运行测试，并通过 npm Trusted Publishing（OIDC）发布包、以 `CHANGELOG.md` 中对应版本的段落创建 GitHub Release。首次启用前需要在 npm 上为该包配置 Trusted Publishing，并在仓库变量中设置 `NPM_TRUSTED_PUBLISHING=true`。也可以手动执行 `npm publish --access public`。
 
 ## 链接
 
@@ -134,7 +136,7 @@ MIT，见 [LICENSE](./LICENSE)。
 
 **Active workspace first** moves the workspace containing a newly created ordinary conversation, a new user-authored message in an existing ordinary conversation, or an automation-task delivery, to the top of DSH's durable workspace order.
 
-- Applies on fresh ordinary conversations (including New Session), user messages in existing ordinary conversations, and automation-task deliveries (existing-session, `new_once`, and `new` targets, including Run now).
+- Applies on New Session requests (including reuse of an existing blank Session), user messages in existing ordinary conversations, and automation-task deliveries (existing-session, `new_once`, and `new` targets, including Run now). New Session is observed from the successful Host `session.create` result, so it does not depend on cwd string equality.
 - Does not change the order when opening, switching to, or resuming a conversation, when only model, tool, system, or other non-automation background activity occurs in an existing conversation, or when automation-task change notices arrive. Subagent, side, and archived conversations are ignored.
 - Background or scheduled work that creates a new ordinary conversation is treated like any other new conversation and moves its workspace to the front.
 - The order is stored by DSH, survives restarts, and syncs through the normal workspace state stream. The plugin adds no UI, no configuration, no network requests, no session-log edits, and no extra stored data.
