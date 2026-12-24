@@ -144,10 +144,12 @@ test('a user message in an accounted session promotes its workspace', async () =
 test('an automation task delivery promotes its workspace', async () => {
   const harness = createHarness()
   const session = ordinarySession('session-three', '/three')
-  const message = { id: 'delivery', source: { kind: 'schedule' } }
-  harness.emit('agent/inbox/inserted', {
-    agent: { session, inbox: { nextTurn: [message], nextStep: [] } },
-    message,
+  harness.emit('session/event', session, {
+    type: 'agent/inbox/spliced',
+    data: {
+      target: 'next-turn',
+      inserted: [{ id: 'delivery', source: { kind: 'schedule' } }],
+    },
   })
   await flush()
   assert.deepEqual(harness.order, ['three', 'one', 'two'])
@@ -156,22 +158,24 @@ test('an automation task delivery promotes its workspace', async () => {
 
 test('automation change notices and non-schedule inbox messages do not promote', async () => {
   const harness = createHarness()
-  const notice = { id: 'notice', source: { kind: 'schedule' } }
-  harness.emit('agent/inbox/inserted', {
-    agent: {
-      session: ordinarySession('session-two', '/two'),
-      inbox: { nextTurn: [], nextStep: [notice] },
+  harness.emit('session/event', ordinarySession('session-two', '/two'), {
+    type: 'agent/inbox/spliced',
+    data: {
+      target: 'next-step',
+      inserted: [{ id: 'notice', source: { kind: 'schedule' } }],
     },
-    message: notice,
   })
 
-  const other = { id: 'other', source: { kind: 'user' } }
-  harness.emit('agent/inbox/inserted', {
-    agent: {
-      session: ordinarySession('session-three', '/three'),
-      inbox: { nextTurn: [other], nextStep: [] },
+  harness.emit('session/event', ordinarySession('session-three', '/three'), {
+    type: 'agent/inbox/spliced',
+    data: {
+      target: 'next-turn',
+      inserted: [{ id: 'other', source: { kind: 'user' } }],
     },
-    message: other,
+  })
+
+  harness.emit('session/event', ordinarySession('session-two', '/two'), {
+    type: 'assistant/message',
   })
   await flush()
   assert.deepEqual(harness.order, ['one', 'two', 'three'])
@@ -186,13 +190,12 @@ test('automation deliveries in archived, subagent, and side sessions do not prom
     ['session-side', '/two', 'side'],
     ['session-child', '/two', 'subagent'],
   ]) {
-    const message = { id: `delivery-${id}`, source: { kind: 'schedule' } }
-    harness.emit('agent/inbox/inserted', {
-      agent: {
-        session: ordinarySession(id, cwd, origin),
-        inbox: { nextTurn: [message], nextStep: [] },
+    harness.emit('session/event', ordinarySession(id, cwd, origin), {
+      type: 'agent/inbox/spliced',
+      data: {
+        target: 'next-turn',
+        inserted: [{ id: `delivery-${id}`, source: { kind: 'schedule' } }],
       },
-      message,
     })
   }
   await flush()

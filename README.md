@@ -102,7 +102,7 @@ dsh plugin --profile desktop add /path/to/dsh-active-workspace-first
 
 - 不发起网络请求，不读取凭据，不修改会话日志、工作区目录或会话文件。
 - 不额外保存插件自己的数据；工作区顺序写入 DSH 自身的 workspace registry。
-- 只使用 Host 端已有的 `workspaceRegistry`、`sessions` 服务，以及会话、工作区和 Agent inbox 事件，没有额外的 npm 依赖。
+- 只使用 Host 端已有的 `workspaceRegistry`、`sessions` 服务，以及会话和工作区事件，没有额外的 npm 依赖。
 
 ## 开发与发布
 

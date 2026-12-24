@@ -100,15 +100,16 @@ export function apply(ctx) {
   })
 
   // An automation task (Schedule) delivers its instruction with followup(),
-  // which places the message in nextTurn and wakes the Agent. Schedule-change
-  // notices also use the "schedule" source but are injected into nextStep, so
-  // requiring nextTurn keeps notices from promoting a Workspace.
-  ctx.on('agent/inbox/inserted', ({ agent, message }) => {
-    if (message?.source?.kind !== 'schedule') return
-    const session = agent?.session
+  // which appends a "schedule" message to the target Session's next-turn
+  // inbox. Schedule-change notices also use the "schedule" source but are
+  // injected into next-step, so the inbox target keeps notices from promoting
+  // a Workspace.
+  ctx.on('session/event', (session, event) => {
+    if (event?.type !== 'agent/inbox/spliced') return
+    if (event.data?.target !== 'next-turn') return
+    if (!event.data.inserted?.some(message => message?.source?.kind === 'schedule')) return
     if (!isOrdinarySession(session)) return
     if (registry.archivedSessionIds.includes(session.id)) return
-    if (!agent.inbox.nextTurn.some(candidate => candidate.id === message.id)) return
     const workspace = workspaceForSession(registry, session.id)
     if (workspace !== undefined) promote(workspace.id, 'automation task')
   })
