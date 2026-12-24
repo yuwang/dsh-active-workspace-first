@@ -2,12 +2,15 @@
  * Keeps the workspace of the conversation the user is working in at the front
  * of the durable Workspace order.
  *
- * Two user actions promote a Workspace:
+ * Three actions promote a Workspace:
  * - a fresh ordinary Session is created in it (for example, New Session);
- * - a user-authored message is committed in one of its ordinary Sessions.
+ * - a user-authored message is committed in one of its ordinary Sessions;
+ * - an automation task (Schedule) delivers an instruction into one of its
+ *   ordinary Sessions.
  *
  * Resuming or merely opening an existing Session never promotes its Workspace,
- * and background, archived, subagent, and side Sessions are ignored.
+ * and automation-task change notices, archived, subagent, and side Sessions
+ * are ignored.
  */
 
 const PLUGIN_NAME = 'dsh-active-workspace-first'
@@ -94,6 +97,20 @@ export function apply(ctx) {
     if (registry.archivedSessionIds.includes(sessionId)) return
     const workspace = workspaceForSession(registry, sessionId)
     if (workspace !== undefined) promote(workspace.id, 'user message')
+  })
+
+  // An automation task (Schedule) delivers its instruction with followup(),
+  // which places the message in nextTurn and wakes the Agent. Schedule-change
+  // notices also use the "schedule" source but are injected into nextStep, so
+  // requiring nextTurn keeps notices from promoting a Workspace.
+  ctx.on('agent/inbox/inserted', ({ agent, message }) => {
+    if (message?.source?.kind !== 'schedule') return
+    const session = agent?.session
+    if (!isOrdinarySession(session)) return
+    if (registry.archivedSessionIds.includes(session.id)) return
+    if (!agent.inbox.nextTurn.some(candidate => candidate.id === message.id)) return
+    const workspace = workspaceForSession(registry, session.id)
+    if (workspace !== undefined) promote(workspace.id, 'automation task')
   })
 }
 

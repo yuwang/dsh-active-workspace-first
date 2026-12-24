@@ -141,6 +141,65 @@ test('a user message in an accounted session promotes its workspace', async () =
   assert.deepEqual(harness.promotions, [{ workspaceId: 'three', beforeWorkspaceId: 'one' }])
 })
 
+test('an automation task delivery promotes its workspace', async () => {
+  const harness = createHarness()
+  const session = ordinarySession('session-three', '/three')
+  const message = { id: 'delivery', source: { kind: 'schedule' } }
+  harness.emit('agent/inbox/inserted', {
+    agent: { session, inbox: { nextTurn: [message], nextStep: [] } },
+    message,
+  })
+  await flush()
+  assert.deepEqual(harness.order, ['three', 'one', 'two'])
+  assert.deepEqual(harness.promotions, [{ workspaceId: 'three', beforeWorkspaceId: 'one' }])
+})
+
+test('automation change notices and non-schedule inbox messages do not promote', async () => {
+  const harness = createHarness()
+  const notice = { id: 'notice', source: { kind: 'schedule' } }
+  harness.emit('agent/inbox/inserted', {
+    agent: {
+      session: ordinarySession('session-two', '/two'),
+      inbox: { nextTurn: [], nextStep: [notice] },
+    },
+    message: notice,
+  })
+
+  const other = { id: 'other', source: { kind: 'user' } }
+  harness.emit('agent/inbox/inserted', {
+    agent: {
+      session: ordinarySession('session-three', '/three'),
+      inbox: { nextTurn: [other], nextStep: [] },
+    },
+    message: other,
+  })
+  await flush()
+  assert.deepEqual(harness.order, ['one', 'two', 'three'])
+  assert.equal(harness.promotions.length, 0)
+})
+
+test('automation deliveries in archived, subagent, and side sessions do not promote', async () => {
+  const harness = createHarness()
+  harness.archivedSessionIds.push('session-two')
+  for (const [id, cwd, origin] of [
+    ['session-two', '/two', undefined],
+    ['session-side', '/two', 'side'],
+    ['session-child', '/two', 'subagent'],
+  ]) {
+    const message = { id: `delivery-${id}`, source: { kind: 'schedule' } }
+    harness.emit('agent/inbox/inserted', {
+      agent: {
+        session: ordinarySession(id, cwd, origin),
+        inbox: { nextTurn: [message], nextStep: [] },
+      },
+      message,
+    })
+  }
+  await flush()
+  assert.deepEqual(harness.order, ['one', 'two', 'three'])
+  assert.equal(harness.promotions.length, 0)
+})
+
 test('archived and unaccounted sessions never reorder', async () => {
   const harness = createHarness()
   harness.sessions.set('session-two', ordinarySession('session-two', '/two'))

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Active workspace first",
-    "description": "Moves the workspace of a newly created conversation or a newly sent user message to the top of the workspace list. Opening or resuming an existing conversation does not change the order."
+    "description": "Moves the workspace of a newly created conversation, a newly sent user message, or an automation-task delivery to the top of the workspace list. Opening or resuming an existing conversation does not change the order."
   }
 }
